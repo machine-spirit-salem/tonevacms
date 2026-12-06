@@ -262,6 +262,7 @@ async function publish() {
     renderImages();
   } catch (e) {
     log('Error: ' + e.message);
+    if (e.status === 403 || e.status === 404) log('The token probably cannot write to the website repository. On GitHub open the token (Settings > Developer settings > Fine-grained tokens), choose Edit, make sure the repository is selected and set Contents to "Read and write", then update it and try again.');
   } finally { $('publish').disabled = false; }
 }
 
@@ -280,7 +281,7 @@ async function removePost(section, slug) {
     }
     await commit(entries, `CMS: delete ${section}/${slug}`);
     log('Deleted.'); await refresh(); showList();
-  } catch (e) { log('Error: ' + e.message); alert(e.message); }
+  } catch (e) { log('Error: ' + e.message); alert(e.message + (e.status === 403 ? '\n\nThe token needs Contents: Read and write on the website repository.' : '')); }
 }
 
 /* ---------------- list ---------------- */
