@@ -1,0 +1,41 @@
+# Site admin
+
+A small admin page for adding, editing and deleting posts on the website
+(`machine-spirit-salem/tonevastatic`). It runs entirely in the browser and saves
+straight into the website repository through GitHub, so there is no server.
+
+## One-time setup
+
+1. **Publish this page.** In this repository go to Settings, then Pages. Under
+   "Build and deployment" choose "Deploy from a branch", branch `main`, folder
+   `/ (root)`, and save. The admin address is then
+   `https://machine-spirit-salem.github.io/<this repo name>/`.
+2. **Create an access token.** On GitHub open Settings, Developer settings,
+   Personal access tokens, Fine-grained tokens, Generate new token.
+   - Repository access: "Only select repositories", then choose `tonevastatic`.
+   - Permissions: Repository permissions, Contents: **Read and write**.
+   - Set an expiry you are comfortable with and copy the token (`github_pat_...`).
+3. Open the admin page, paste the token and press Connect. The token is kept only
+   in your browser; "Log out" removes it.
+
+Anyone can open the admin page, but nobody can change anything without your token.
+
+## Using it
+
+- **New post**: choose the section, write the Bulgarian text (English is optional),
+  drop in the images, pick the cover, press Publish. The page appears on the website
+  one to two minutes later. Hard refresh if you still see the old version.
+- **Edit**: works for posts created here. Posts that existed before the admin page
+  can be deleted but not edited.
+- **Delete**: removes the post pages, its card in the gallery and, for posts made
+  here, its images.
+- Images are resized in your browser before upload: 2400 px for the full-size view in
+  the lightbox, 1200 px for the page, and a square preview for the gallery.
+
+## How it works
+
+Every publish is one commit in the website repository: the post pages
+(`bg/<section>/<slug>/` and `en/<section>/<slug>/`), the new card in the section
+page, the images in `assets/posts/` and a small data file in `cms-data/` that makes
+editing possible. `templates/` holds the page layout the posts are built from, copied
+from an existing post.

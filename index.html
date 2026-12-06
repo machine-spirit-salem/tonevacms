@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Site admin</title>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="top">
+  <strong>Site admin</strong>
+  <span id="who" class="muted"></span>
+  <button id="logout" class="link" hidden>Log out</button>
+</header>
+
+<main>
+  <!-- login -->
+  <section id="view-login" hidden>
+    <h1>Connect to GitHub</h1>
+    <p class="muted">Paste a GitHub access token once. It stays only in this browser. See the README for how to create it.</p>
+    <label>Website repository
+      <input id="repo" value="machine-spirit-salem/tonevastatic" autocomplete="off">
+    </label>
+    <label>Branch
+      <input id="branch" value="main" autocomplete="off">
+    </label>
+    <label>Access token
+      <input id="token" type="password" placeholder="github_pat_..." autocomplete="off">
+    </label>
+    <button id="connect" class="primary">Connect</button>
+    <p id="login-msg" class="msg"></p>
+  </section>
+
+  <!-- list -->
+  <section id="view-list" hidden>
+    <div class="row between">
+      <h1>Posts</h1>
+      <button id="new-post" class="primary">+ New post</button>
+    </div>
+    <div class="tabs" id="section-tabs"></div>
+    <div id="posts" class="posts"></div>
+  </section>
+
+  <!-- editor -->
+  <section id="view-edit" hidden>
+    <div class="row between">
+      <h1 id="edit-heading">New post</h1>
+      <button id="cancel" class="link">&larr; Back to posts</button>
+    </div>
+
+    <div class="grid2">
+      <label>Section
+        <select id="f-section"></select>
+      </label>
+      <label>Address (slug)
+        <input id="f-slug" autocomplete="off">
+        <small class="muted" id="slug-hint">Letters, numbers and dashes. Made from the Bulgarian title.</small>
+      </label>
+    </div>
+
+    <div class="grid2" id="position-row">
+      <label>Place in gallery
+        <select id="f-position">
+          <option value="start">At the beginning (newest first)</option>
+          <option value="end">At the end</option>
+        </select>
+      </label>
+      <span></span>
+    </div>
+
+    <div class="langtabs">
+      <button class="lt active" data-lang="bg">Български</button>
+      <button class="lt" data-lang="en">English <span class="muted">(optional)</span></button>
+    </div>
+
+    <div id="lang-bg" class="langpane">
+      <label>Title <input id="bg-title"></label>
+      <label>Subtitle <input id="bg-subtitle"></label>
+      <label>Year / date line <input id="bg-year" placeholder="e.g. 2025"></label>
+      <label>Credits <small class="muted">one per line</small><textarea id="bg-credits" rows="5"></textarea></label>
+      <label>Text <small class="muted">separate paragraphs with an empty line</small><textarea id="bg-text" rows="9"></textarea></label>
+    </div>
+    <div id="lang-en" class="langpane" hidden>
+      <p class="muted">Leave the title empty to publish this post in Bulgarian only.</p>
+      <label>Title <input id="en-title"></label>
+      <label>Subtitle <input id="en-subtitle"></label>
+      <label>Year / date line <input id="en-year"></label>
+      <label>Credits <small class="muted">one per line</small><textarea id="en-credits" rows="5"></textarea></label>
+      <label>Text <small class="muted">separate paragraphs with an empty line</small><textarea id="en-text" rows="9"></textarea></label>
+    </div>
+
+    <label>Videos <small class="muted">YouTube or Vimeo links, one per line (same for both languages)</small>
+      <textarea id="f-videos" rows="3"></textarea>
+    </label>
+
+    <h2>Images</h2>
+    <div id="drop" class="drop">Drop images here or <button class="link" id="pick">choose files</button>
+      <input id="files" type="file" accept="image/*" multiple hidden>
+    </div>
+    <p class="muted">Pick the cover with the circle. It is the preview shown in the gallery. Images are resized and optimised in your browser before upload.</p>
+    <div id="images" class="images"></div>
+
+    <div class="row">
+      <button id="publish" class="primary">Publish</button>
+      <button id="delete" class="danger" hidden>Delete this post</button>
+    </div>
+    <pre id="log" class="log" hidden></pre>
+  </section>
+</main>
+
+<script src="admin.js"></script>
+</body>
+</html>
