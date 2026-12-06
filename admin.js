@@ -323,15 +323,11 @@ async function showList() {
 function fillSections() {
   $('f-section').innerHTML = SECTIONS.map((s) => `<option value="${s.id}">${s.en} (${s.bg})</option>`).join('');
 }
-function setLang(l) {
-  document.querySelectorAll('.lt').forEach((b) => b.classList.toggle('active', b.dataset.lang === l));
-  for (const x of LANGS) $('lang-' + x).hidden = x !== l;
-}
 let slugTouched = false;
 function resetForm() {
   for (const l of LANGS) for (const k of ['title', 'subtitle', 'year', 'credits', 'text']) $(`${l}-${k}`).value = '';
   $('videos').innerHTML = ''; $('f-slug').value = ''; $('f-position').value = 'start';
-  images = []; coverId = null; slugTouched = false; setLang('bg'); $('log').hidden = true; $('log').textContent = '';
+  images = []; coverId = null; slugTouched = false; $('log').hidden = true; $('log').textContent = '';
 }
 async function openEditor(p) {
   resetForm(); fillSections();
@@ -414,7 +410,6 @@ function init() {
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); };
-  document.querySelectorAll('.lt').forEach((b) => b.onclick = () => setLang(b.dataset.lang));
   $('bg-title').oninput = () => { if (!slugTouched && !editing) $('f-slug').value = slugify($('bg-title').value); };
   $('f-slug').oninput = () => { slugTouched = true; };
   if (cfg.token && cfg.repo) { $('repo').value = cfg.repo; $('branch').value = cfg.branch || 'main'; $('who').textContent = cfg.repo; $('logout').hidden = false; showList().catch(() => show('login')); }
