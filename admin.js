@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 
-const ADMIN_VERSION = '1.01.c';
+const ADMIN_VERSION = '1.01.d';
 const DRAFTS = '_drafts';
 const DEFAULT_SECTIONS = [
   { id: 'exhibition', bg: 'Изложби',  en: 'Exhibitions' },
@@ -22,7 +22,7 @@ let sections = DEFAULT_SECTIONS.slice();
 let editing = null;          // null for a new post, or { section, slug, data }
 let images = [];             // editor images
 let coverId = null;          // null = keep the current cover
-let listSection = 'all';
+let listSection = 'all', openSeries = null;
 let allPosts = [];
 let reorder = null;          // array of slugs while reordering
 let landing = { post: null, imgPath: null, w: 0, h: 0, blob: null };
@@ -445,11 +445,14 @@ function renderList() {
   const tabs = $('section-tabs'); tabs.innerHTML = '';
   for (const t of [{ id: 'all', en: 'All' }, ...allSections()]) {
     const b = document.createElement('button'); b.textContent = t.en + (t.id === DRAFTS ? ' (hidden)' : ''); b.className = listSection === t.id ? 'active' : '';
-    b.onclick = () => { if (reorder && !confirm('Leave without saving the new order?')) return; reorder = null; listSection = t.id; renderList(); }; tabs.appendChild(b);
+    b.onclick = () => { if (reorder && !confirm('Leave without saving the new order?')) return; reorder = null; openSeries = null; listSection = t.id; renderList(); }; tabs.appendChild(b);
   }
   $('reorder').hidden = listSection === 'all' || listSection === DRAFTS || !!reorder; $('reorder-bar').hidden = !reorder;
   const box = $('posts'); box.innerHTML = '';
+  if (openSeries) { const bk = document.createElement('p'); bk.innerHTML = '<button class="link">← Back</button> <b></b>'; bk.querySelector('b').textContent = openSeries.title; bk.querySelector('button').onclick = () => { openSeries = null; renderList(); }; box.appendChild(bk); }
   let posts = allPosts.filter((p) => listSection === 'all' || p.section === listSection);
+  if (openSeries) posts = allPosts.filter((p) => p.section === openSeries.section && p.parent === openSeries.slug);
+  else posts = posts.filter((p) => !p.nested);
   if (reorder) { const m = new Map(posts.map((p) => [p.slug, p])); posts = reorder.map((s) => m.get(s)).filter(Boolean); }
   if (!posts.length) box.innerHTML = '<p class="muted">No posts here yet.</p>';
   for (const p of posts) {
@@ -458,7 +461,7 @@ function renderList() {
     const canEdit = !p.series, canDelete = !p.nested && !p.series;
     d.innerHTML = `<img alt="" data-src="${esc(p.cover)}"><b>${esc(p.title)}</b><span class="badge">${badge}</span>` +
       (reorder ? '<div class="mv"><button class="lft" title="Earlier">←</button><button class="rgt" title="Later">→</button></div>'
-        : `<div class="acts">${canEdit ? '<button class="link e">Edit</button>' : ''}${canDelete ? '<button class="link d">Delete</button>' : ''}</div>`);
+        : `<div class="acts">${canEdit ? '<button class="link e">Edit</button>' : ''}${canDelete ? '<button class="link d">Delete</button>' : ''}${p.series ? '<button class="link o">Open</button>' : ''}</div>`);
     if (reorder) {
       d.draggable = true;
       d.ondragstart = (e) => { d.classList.add('drag'); e.dataTransfer.setData('text/plain', p.slug); };
@@ -471,6 +474,7 @@ function renderList() {
     } else {
       if (canDelete) d.querySelector('.d').onclick = () => removePost(p.section, p.slug);
       if (canEdit) d.querySelector('.e').onclick = () => openEditor(p);
+      if (p.series) { d.querySelector('.o').onclick = () => { openSeries = p; renderList(); }; d.querySelector('b').style.cursor = 'pointer'; d.querySelector('b').onclick = d.querySelector('.o').onclick; }
     }
     box.appendChild(d);
     if (p.cover) getBlob(p.cover).then((b) => { d.querySelector('img').src = URL.createObjectURL(b); }).catch(() => {});
@@ -775,7 +779,7 @@ function init() {
     reorder = null;
     if (b.dataset.view === 'list') showList(); else if (b.dataset.view === 'sections') showSections(); else if (b.dataset.view === 'versions') showVersions(); else showLanding();
   });
-  $('reorder').onclick = () => { reorder = allPosts.filter((p) => p.section === listSection).map((p) => p.slug); renderList(); };
+  $('reorder').onclick = () => { reorder = allPosts.filter((p) => p.section === listSection && !p.nested).map((p) => p.slug); renderList(); };
   $('cancel-order').onclick = () => { reorder = null; renderList(); };
   $('save-order').onclick = saveOrder;
   $('add-section').onclick = addSection;
