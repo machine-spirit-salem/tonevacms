@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 
-const ADMIN_VERSION = '1.01.d';
+const ADMIN_VERSION = '1.02.b';
 const DRAFTS = '_drafts';
 const DEFAULT_SECTIONS = [
   { id: 'exhibition', bg: 'Изложби',  en: 'Exhibitions' },
