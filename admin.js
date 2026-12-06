@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 
-const ADMIN_VERSION = '1.01.b';
+const ADMIN_VERSION = '1.01.c';
 const DRAFTS = '_drafts';
 const DEFAULT_SECTIONS = [
   { id: 'exhibition', bg: 'Изложби',  en: 'Exhibitions' },
@@ -140,8 +140,8 @@ async function template(lang) {
   if (!tpl[lang]) { const r = await fetch(`templates/post.${lang}.html`, { cache: 'no-store' }); if (!r.ok) throw new Error('Missing template ' + lang); tpl[lang] = await r.text(); }
   return tpl[lang];
 }
-function topBlock(lang, section, c, videos) {
-  const name = sec(section)[lang];
+function topBlock(lang, section, c, videos, backName) {
+  const name = backName || sec(section)[lang];
   const parts = [`<a href="../index.html">&larr; ${esc(name)}</a>`, `<h1>${esc(c.title)}</h1>`];
   if (c.subtitle) parts.push(section === 'video' ? `<h2 class="subtitle">${inline(c.subtitle)}</h2>` : `<h2>${inline(c.subtitle)}</h2>`);
   if (c.year) parts.push(`<p class="sponsor-name">${esc(c.year)}</p>`);
@@ -158,19 +158,21 @@ function topBlock(lang, section, c, videos) {
   return parts.join('\n');
 }
 async function buildPage(lang, post, otherHref) {
-  const h = await template(lang);
+  let h = await template(lang);
   const c = post[lang];
+  const rel = post.parent ? '../../../../' : '../../../';
+  if (post.parent) h = h.replaceAll('../../../', rel).replace('href="../../index.html"', 'href="../../../index.html"').replace('href="../../contact/', 'href="../../../contact/');
   const items = post.images.map((im, i) =>
-    `<div class="item"><img src="../../../${im.view}" alt="${esc(c.title)} ${i + 1}" loading="lazy" data-album-image="true" data-index="${i}" data-full="../../../${im.full}" decoding="async" fetchpriority="auto" width="${im.w}" height="${im.h}"></div>`).join('');
+    `<div class="item"><img src="${rel}${im.view}" alt="${esc(c.title)} ${i + 1}" loading="lazy" data-album-image="true" data-index="${i}" data-full="${rel}${im.full}" decoding="async" fetchpriority="auto" width="${im.w}" height="${im.h}"></div>`).join('');
   const desc = (c.subtitle || c.title).replace(/[*\[\]]/g, '');
-  const og = post.ogImage ? `../../../${post.ogImage}` : '';
+  const og = post.ogImage ? `${rel}${post.ogImage}` : '';
   const out = h.replaceAll('{{TITLE}}', esc(c.title)).replaceAll('{{DESC}}', esc(desc)).replaceAll('{{OGIMAGE}}', og)
-    .replaceAll('{{OTHER}}', otherHref).replace('{{TOP}}', () => topBlock(lang, post.section, c, post.videos))
+    .replaceAll('{{OTHER}}', otherHref).replace('{{TOP}}', () => topBlock(lang, post.section, c, post.videos, post.parent ? post.parentTitles[lang] : ''))
     .replace('{{ITEMS}}', () => items);
-  return withNav(`${lang}/${post.section}/${post.slug}/index.html`, out, sections);
+  return withNav(`${lang}/${post.section}/${post.parent ? post.parent + '/' : ''}${post.slug}/index.html`, out, sections);
 }
-const card = (slug, title, cover) =>
-  `<a href="${slug}/index.html" class="card"> <div class="card-title"> <h3>${esc(title)}</h3> </div> <img src="../../${cover}" alt="${esc(title)}" loading="lazy" decoding="async" fetchpriority="auto" width="400" height="400"> </a>`;
+const card = (slug, title, cover, up = '../../') =>
+  `<a href="${slug}/index.html" class="card"> <div class="card-title"> <h3>${esc(title)}</h3> </div> <img src="${up}${cover}" alt="${esc(title)}" loading="lazy" decoding="async" fetchpriority="auto" width="400" height="400"> </a>`;
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const cardRe = (slug) => new RegExp(`<a href="${reEsc(slug)}/index\\.html" class="card">[\\s\\S]*?</a>`);
 function gridBounds(html) {
@@ -267,21 +269,22 @@ function parsePage(html) {
   return { c, videos, imgs, og: og ? norm(og.getAttribute('content')) : '' };
 }
 async function importPost(p) {
-  const bgHtml = await getText(`bg/${p.section}/${p.slug}/index.html`);
-  const enHtml = await tryText(`en/${p.section}/${p.slug}/index.html`);
+  const rp = p.parent ? `${p.section}/${p.parent}` : p.section;
+  const bgHtml = await getText(`bg/${rp}/${p.slug}/index.html`);
+  const enHtml = await tryText(`en/${rp}/${p.slug}/index.html`);
   const bg = parsePage(bgHtml), en = enHtml ? parsePage(enHtml) : null;
   const videos = bg.videos.map((v, i) => ({ url: v.url, bg: v.description, en: en && en.videos[i] ? en.videos[i].description : '' }));
   return {
-    v: 2, section: p.section, slug: p.slug, imported: true, bg: bg.c, en: en ? en.c : null,
+    v: 2, section: p.section, slug: p.slug, parent: p.parent || null, imported: true, bg: bg.c, en: en ? en.c : null,
     videos, images: bg.imgs, cover: p.cover, coverId: null, ogImage: bg.og,
-    assetDir: `assets/posts/${p.section}-${p.slug}`,
+    assetDir: `assets/posts/${p.section}-${p.parent ? p.parent + '-' : ''}${p.slug}`,
   };
 }
 
 /* ---------------- publish ---------------- */
 function readForm() {
   const g = (id) => $(id).value;
-  const lang = (l) => ({ title: g(l + '-title').trim(), subtitle: g(l + '-subtitle').trim(), year: g(l + '-year').trim(), credits: g(l + '-credits'), text: g(l + '-text') });
+  const lang = (l) => ({ title: g(l + '-title').trim(), subtitle: keepSub[l], year: g(l + '-year').trim(), credits: g(l + '-credits'), text: g(l + '-text') });
   return {
     section: g('f-section'), slug: slugify(g('f-slug')), bg: lang('bg'), en: lang('en'),
     videos: [...document.querySelectorAll('#videos .vrow')].map((r) => ({ url: r.querySelector('.v-url').value.trim(), bg: r.querySelector('.v-bg').value, en: r.querySelector('.v-en').value })).filter((v) => v.url),
@@ -300,7 +303,8 @@ async function publish() {
   if (!f.bg.title) return alert('Please enter a Bulgarian title.');
   if (!f.slug) return alert('Please enter an address (slug).');
   const prevSection = editing ? editing.section : null;
-  if ((!editing || f.section !== prevSection) && allPosts.some((p) => p.section === f.section && p.slug === f.slug && !p.nested)) return alert('A post with this address already exists in that section.');
+  const par = editing && editing.parent || null;
+  if (!par && (!editing || f.section !== prevSection) && allPosts.some((p) => p.section === f.section && p.slug === f.slug && !p.nested)) return alert('A post with this address already exists in that section.');
   const hasCover = images.length || (editing && editing.data && editing.data.cover);
   if (published(f.section) && !hasCover) return alert('Please add at least one image. It is used as the preview in the gallery. (Or save the post in "Draft posts" for now.)');
   const hasEn = !!f.en.title;
@@ -308,8 +312,9 @@ async function publish() {
   try {
     const prev = editing ? editing.data : null;
     const dir = (prev && prev.assetDir) || `assets/posts/${f.section === DRAFTS ? 'draft' : f.section}-${f.slug}`;
+    const rp = par ? `${f.section}/${par}` : f.section, up = par ? '../../../' : '../../';
     const entries = [];
-    const post = { v: 2, section: f.section, slug: f.slug, bg: f.bg, en: hasEn ? f.en : null, videos: f.videos, images: [], assetDir: dir, imported: !!(prev && prev.imported) };
+    const post = { v: 2, section: f.section, slug: f.slug, parent: par, bg: f.bg, en: hasEn ? f.en : null, videos: f.videos, images: [], assetDir: dir, imported: !!(prev && prev.imported) };
     const tree = await getTree();
 
     log('Processing images…');
@@ -341,13 +346,19 @@ async function publish() {
 
     if (published(f.section)) {
       log('Building pages…');
-      const otherBg = hasEn ? `../../../en/${f.section}/${f.slug}/index.html` : `../../../en/${f.section}/index.html`;
-      put(entries, { path: `bg/${f.section}/${f.slug}/index.html`, text: await buildPage('bg', post, otherBg) });
-      if (hasEn) put(entries, { path: `en/${f.section}/${f.slug}/index.html`, text: await buildPage('en', post, `../../../bg/${f.section}/${f.slug}/index.html`) });
-      else for (const p of tree) if (p.startsWith(`en/${f.section}/${f.slug}/`)) put(entries, { path: p, remove: true });
+      if (par) {
+        post.parentTitles = {};
+        for (const l of LANGS) { const sh = await tryText(`${l}/${rp}/index.html`); const m = sh && sh.match(/<h1>([\s\S]*?)<\/h1>/); post.parentTitles[l] = m ? m[1].trim() : sec(f.section)[l]; }
+      }
+      const pre = par ? '../../../../' : '../../../';
+      const otherBg = hasEn ? `${pre}en/${rp}/${f.slug}/index.html` : `${pre}en/${rp}/index.html`;
+      put(entries, { path: `bg/${rp}/${f.slug}/index.html`, text: await buildPage('bg', post, otherBg) });
+      if (hasEn) put(entries, { path: `en/${rp}/${f.slug}/index.html`, text: await buildPage('en', post, `${pre}bg/${rp}/${f.slug}/index.html`) });
+      else for (const p of tree) if (p.startsWith(`en/${rp}/${f.slug}/`)) put(entries, { path: p, remove: true });
       for (const l of LANGS) {
-        const ip = `${l}/${f.section}/index.html`; let html = await getText(ip);
+        const ip = `${l}/${rp}/index.html`; let html = await getText(ip);
         if (l === 'en' && !hasEn) { if (cardRe(f.slug).test(html)) html = dropCard(html, f.slug); else continue; }
+        else if (par) html = cardRe(f.slug).test(html) ? html.replace(cardRe(f.slug), () => card(f.slug, post[l].title, post.cover, up)) : html;
         else html = putCard(html, f.slug, card(f.slug, post[l].title, post.cover));
         put(entries, { path: ip, text: html });
       }
@@ -360,13 +371,13 @@ async function publish() {
       if (prev.ogImage && prev.ogImage !== post.ogImage && prev.ogImage.startsWith('assets/posts/')) put(entries, { path: prev.ogImage, remove: true });
       if (prevSection !== f.section && tree.includes(`cms-data/${prevSection}/${f.slug}.json`)) put(entries, { path: `cms-data/${prevSection}/${f.slug}.json`, remove: true });
     }
-    put(entries, { path: `cms-data/${f.section}/${f.slug}.json`, text: JSON.stringify(post, null, 2) });
+    put(entries, { path: `cms-data/${f.section}/${par ? par + '~' : ''}${f.slug}.json`, text: JSON.stringify(post, null, 2) });
 
     log(`Uploading ${entries.length} files…`);
     await commit(entries, `CMS: ${editing ? 'update' : 'add'} ${f.section}/${f.slug}`);
     log(published(f.section) ? 'Done. The site updates within a minute or two (hard refresh if you still see the old page).' : 'Done. Saved as a draft. It is not visible on the website.');
     await refresh();
-    editing = { section: f.section, slug: f.slug, data: post };
+    editing = { section: f.section, slug: f.slug, parent: par, data: post };
     lockEditor(); $('edit-heading').textContent = 'Edit post'; $('import-note').hidden = true;
     images = images.map((im, i) => ({ id: im.id, existing: true, view: post.images[i].view, full: post.images[i].full, w: post.images[i].w, h: post.images[i].h, url: im.url }));
     coverId = null; renderImages(); renderCoverCurrent();
@@ -375,7 +386,7 @@ async function publish() {
     if (e.status === 403 || e.status === 404) log('The token probably cannot write to the website repository. On GitHub open the token (Settings > Developer settings > Fine-grained tokens), choose Edit, make sure the repository is selected and set Contents to "Read and write", then update it and try again.');
   } finally { $('publish').disabled = false; }
 }
-function lockEditor() { $('f-slug').disabled = true; $('delete').hidden = false; }
+function lockEditor() { $('f-slug').disabled = true; $('delete').hidden = !!(editing && editing.parent); $('f-section').disabled = !!(editing && editing.parent); }
 
 async function removePost(section, slug) {
   if (!confirm(`Delete “${slug}” from ${sec(section).en}? This removes its pages and, for posts made here, its images.`)) return;
@@ -417,7 +428,7 @@ async function refresh() {
     for (const sp of found.filter((x) => x.series)) {
       const sh = await tryText(`bg/${s.id}/${sp.slug}/index.html`); if (!sh) continue;
       for (const m of sh.matchAll(/<a href="([^"\/]+)\/index\.html" class="card">[\s\S]*?<h3>([\s\S]*?)<\/h3>[\s\S]*?<img src="(?:\.\.\/)+([^"]+)"/g))
-        posts.push({ section: s.id, slug: m[1], title: m[2].trim(), cover: m[3], nested: true, parent: sp.slug, parentTitle: sp.title, path: `${s.id}/${sp.slug}/${m[1]}` });
+        posts.push({ section: s.id, slug: m[1], title: m[2].trim(), cover: m[3], nested: true, hasData: data.has(`cms-data/${s.id}/${sp.slug}~${m[1]}.json`), parent: sp.slug, parentTitle: sp.title, path: `${s.id}/${sp.slug}/${m[1]}` });
     }
   }));
   // drafts
@@ -444,7 +455,7 @@ function renderList() {
   for (const p of posts) {
     const d = document.createElement('div'); d.className = 'post'; d.dataset.slug = p.slug;
     const badge = esc(sec(p.section).en) + (p.nested ? ` · in “${esc(p.parentTitle)}”` : p.series ? ' · series' : p.hasData ? '' : ' · imported');
-    const canEdit = !p.nested && !p.series, canDelete = !p.nested && !p.series;
+    const canEdit = !p.series, canDelete = !p.nested && !p.series;
     d.innerHTML = `<img alt="" data-src="${esc(p.cover)}"><b>${esc(p.title)}</b><span class="badge">${badge}</span>` +
       (reorder ? '<div class="mv"><button class="lft" title="Earlier">←</button><button class="rgt" title="Later">→</button></div>'
         : `<div class="acts">${canEdit ? '<button class="link e">Edit</button>' : ''}${canDelete ? '<button class="link d">Delete</button>' : ''}</div>`);
@@ -490,14 +501,17 @@ function fillSections() {
 }
 let slugTouched = false;
 function resetForm() {
-  for (const l of LANGS) for (const k of ['title', 'subtitle', 'year', 'credits', 'text']) $(`${l}-${k}`).value = '';
-  $('videos').innerHTML = ''; $('f-slug').value = ''; $('f-slug').disabled = false;
+  keepSub = { bg: '', en: '' };
+  for (const l of LANGS) for (const k of ['title', 'year', 'credits', 'text']) $(`${l}-${k}`).value = '';
+  $('videos').innerHTML = ''; $('f-slug').value = ''; $('f-slug').disabled = false; $('f-section').disabled = false;
   images = []; coverId = null; slugTouched = false; $('log').hidden = true; $('log').textContent = '';
   $('import-note').hidden = true; $('delete').hidden = true; $('cover-current').hidden = true;
 }
+let keepSub = { bg: '', en: '' };
 function fillForm(d) {
+  keepSub = { bg: (d.bg && d.bg.subtitle) || '', en: (d.en && d.en.subtitle) || '' };
   $('f-section').value = d.section; $('f-slug').value = d.slug;
-  for (const l of LANGS) if (d[l]) for (const k of ['title', 'subtitle', 'year', 'credits', 'text']) $(`${l}-${k}`).value = d[l][k] || '';
+  for (const l of LANGS) if (d[l]) for (const k of ['title', 'year', 'credits', 'text']) $(`${l}-${k}`).value = d[l][k] || '';
   (d.videos || []).forEach((v) => addVideo(typeof v === 'string' ? { url: v } : v));
   images = (d.images || []).map((i) => ({ id: i.id, existing: true, view: i.view, full: i.full, w: i.w, h: i.h }));
   renderImages(); renderCoverCurrent();
@@ -513,9 +527,9 @@ async function openEditor(p) {
   show('edit'); $('edit-heading').textContent = 'Edit post'; $('publish').disabled = true;
   try {
     let d;
-    if (p.hasData) d = JSON.parse(await getText(`cms-data/${p.section}/${p.slug}.json`));
+    if (p.hasData) d = JSON.parse(await getText(`cms-data/${p.section}/${p.parent ? p.parent + '~' : ''}${p.slug}.json`));
     else { d = await importPost(p); $('import-note').hidden = false; }
-    editing = { section: p.section, slug: p.slug, data: d };
+    editing = { section: p.section, slug: p.slug, parent: p.parent || null, data: d };
     fillForm(d); lockEditor();
   } catch (e) { alert('This page cannot be opened for editing here: ' + e.message); showList(); }
   $('publish').disabled = false;

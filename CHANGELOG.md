@@ -1,4 +1,7 @@
 # Changelog
 
+## 1.01.c (2026-12-06)
+Exhibition/series posts can now be edited; Subtitle fields removed from the editor (existing subtitles are kept).
+
 ## 1.01.b (2026-12-06)
 Starting version: posts, sections, drafts, reordering, landing page setting, contact page template, versions tab.
