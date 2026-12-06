@@ -114,12 +114,12 @@ function topBlock(lang, section, c, videos) {
   if (c.subtitle) parts.push(section === 'video' ? `<h2 class="subtitle">${esc(c.subtitle)}</h2>` : `<h2>${esc(c.subtitle)}</h2>`);
   if (c.year) parts.push(`<p class="sponsor-name">${esc(c.year)}</p>`);
   const credits = c.credits.split('\n').map((l) => l.trim()).filter(Boolean);
-  const list = credits.length ? `<ul class="authors">${credits.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
-  if (videos.length) {
-    parts.push(`<div class="grid c2">${vid(videos[0])}${list ? `<div class="authors-wrapper">${list}</div>` : ''}</div>`);
-    if (videos.length > 1) parts.push(`<div class="grid c3 top-margin">${videos.slice(1).map(vid).join('')}</div>`);
-  } else if (list) {
-    parts.push(`<div class="grid c2"><div class="prose">${list}</div></div>`);
+  if (credits.length) parts.push(`<div class="grid c2"><div class="prose"><ul class="authors">${credits.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div></div>`);
+  for (const v of videos) {
+    const d = paragraphs(v[lang] || '');
+    parts.push(d
+      ? `<div class="grid c2 top-margin">${vid(v.url)}<div class="authors-wrapper"><div class="prose">${d}</div></div></div>`
+      : `<div class="top-margin">${vid(v.url)}</div>`);
   }
   const text = paragraphs(c.text);
   if (text) parts.push(`<div class="prose">${text}</div>`);
@@ -180,7 +180,7 @@ function readForm() {
   return {
     section: g('f-section'), slug: slugify(g('f-slug')),
     bg: lang('bg'), en: lang('en'),
-    videos: g('f-videos').split('\n').map((s) => s.trim()).filter(Boolean),
+    videos: [...document.querySelectorAll('#videos .vrow')].map((r) => ({ url: r.querySelector('.v-url').value.trim(), bg: r.querySelector('.v-bg').value, en: r.querySelector('.v-en').value })).filter((v) => v.url),
     position: g('f-position'),
   };
 }
@@ -330,7 +330,7 @@ function setLang(l) {
 let slugTouched = false;
 function resetForm() {
   for (const l of LANGS) for (const k of ['title', 'subtitle', 'year', 'credits', 'text']) $(`${l}-${k}`).value = '';
-  $('f-videos').value = ''; $('f-slug').value = ''; $('f-position').value = 'start';
+  $('videos').innerHTML = ''; $('f-slug').value = ''; $('f-position').value = 'start';
   images = []; coverId = null; slugTouched = false; setLang('bg'); $('log').hidden = true; $('log').textContent = '';
 }
 async function openEditor(p) {
@@ -348,13 +348,22 @@ async function openEditor(p) {
     $('f-section').value = d.section; $('f-slug').value = d.slug; $('f-section').disabled = true; $('f-slug').disabled = true;
     $('position-row').hidden = true; $('delete').hidden = false;
     for (const l of LANGS) if (d[l]) for (const k of ['title', 'subtitle', 'year', 'credits', 'text']) $(`${l}-${k}`).value = d[l][k] || '';
-    $('f-videos').value = (d.videos || []).join('\n');
+    (d.videos || []).forEach((v) => addVideo(typeof v === 'string' ? { url: v } : v));
     images = (d.images || []).map((i) => ({ id: i.id, existing: true, view: i.view, full: i.full, w: i.w, h: i.h }));
     coverId = d.coverId || (images[0] && images[0].id);
     renderImages();
     images.forEach((im) => getBlob(im.view).then((b) => { im.url = URL.createObjectURL(b); renderImages(); }).catch(() => {}));
   } catch (e) { alert(e.message); showList(); }
   $('publish').disabled = false;
+}
+function addVideo(v = {}) {
+  const r = document.createElement('div'); r.className = 'vrow';
+  r.innerHTML = `<div class="vhead"><b>Video</b><button class="link rm">Remove</button></div>
+    <label>Link <input class="v-url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off"></label>
+    <div class="grid2"><label>Description (Bulgarian)<textarea class="v-bg" rows="4"></textarea></label><label>Description (English) <small class="muted">optional</small><textarea class="v-en" rows="4"></textarea></label></div>`;
+  r.querySelector('.v-url').value = v.url || ''; r.querySelector('.v-bg').value = v.bg || ''; r.querySelector('.v-en').value = v.en || '';
+  r.querySelector('.rm').onclick = () => r.remove();
+  $('videos').appendChild(r);
 }
 function addFiles(list) {
   for (const f of list) {
@@ -394,6 +403,7 @@ function init() {
   fillSections();
   $('connect').onclick = connect;
   $('logout').onclick = () => { cfg = {}; try { localStorage.removeItem('cms-cfg'); } catch (e) {} $('logout').hidden = true; $('who').textContent = ''; show('login'); };
+  $('add-video').onclick = () => addVideo();
   $('new-post').onclick = () => openEditor(null);
   $('cancel').onclick = showList;
   $('publish').onclick = publish;

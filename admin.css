@@ -45,3 +45,6 @@ button.link{background:none;border:0;padding:0;color:inherit;text-decoration:und
 .msg.ok{color:#1b7f3b}
 .log{background:#f6f6f6;border:1px solid var(--line);border-radius:4px;padding:.8rem;white-space:pre-wrap;font-size:.85rem;margin-top:1rem}
 [hidden]{display:none!important}
+.vrow{border:1px solid var(--line);border-radius:4px;padding:.2rem .9rem .9rem;margin:.8rem 0}
+.vrow .vhead{display:flex;justify-content:space-between;align-items:center;margin-top:.7rem}
+#add-video{margin-top:.2rem}
