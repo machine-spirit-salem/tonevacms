@@ -22,15 +22,28 @@ Anyone can open the admin page, but nobody can change anything without your toke
 
 ## Using it
 
-- **New post**: choose the section, write the Bulgarian text (English is optional),
-  drop in the images, pick the cover, press Publish. The page appears on the website
-  one to two minutes later. Hard refresh if you still see the old version.
-- **Edit**: works for posts created here. Posts that existed before the admin page
-  can be deleted but not edited.
-- **Delete**: removes the post pages, its card in the gallery and, for posts made
-  here, its images.
-- Images are resized in your browser before upload: 2400 px for the full-size view in
-  the lightbox, 1200 px for the page, and a square preview for the gallery.
+- **Posts**: the list shows every post. Use the section tabs to filter.
+  - **New post** and **Edit** work for every normal post, including the ones imported from
+    the old site. Saving an imported post rebuilds its page in the standard layout (title,
+    credits, videos, text and photos are kept). Posts inside a series (for example the
+    exhibition "Revision of Memory") cannot be edited here.
+  - **Move a post** by choosing another section in the editor and publishing.
+  - **Draft posts** is a hidden section: posts saved there are not on the website. Move
+    them to a real section to publish.
+  - **Reorder**: open a section tab, press "Reorder this section", drag the posts (or use the
+    arrows) and press Save order. New posts are added at the start.
+  - **Delete** removes the post pages, its gallery card and, for posts made here, its images.
+- **Sections**: add a new section. It gets its own gallery pages in both languages and a menu
+  item on every page.
+- **Landing page**: choose the post and the photo shown full screen on the home page. The
+  title of the post is shown on it. You can upload a bigger photo for a sharper result.
+- Text boxes accept `*italic*`, `**bold**` and `[link text](https://address)`. Web addresses
+  on their own are turned into links.
+- Images are resized in your browser before upload: 2400 px for the lightbox, 1200 px for the
+  page, and a square preview for the gallery.
+
+Note: drafts are not linked or shown on the website, but the repository is public, so their files
+can be found by anyone who browses the repository on GitHub.
 
 ## How it works
 

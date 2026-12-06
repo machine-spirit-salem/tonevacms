@@ -10,6 +10,11 @@
 <body>
 <header class="top">
   <strong>Site admin</strong>
+  <nav id="topnav" hidden>
+    <button data-view="list" class="active">Posts</button>
+    <button data-view="sections">Sections</button>
+    <button data-view="landing">Landing page</button>
+  </nav>
   <span id="who" class="muted"></span>
   <button id="logout" class="link" hidden>Log out</button>
 </header>
@@ -36,9 +41,14 @@
   <section id="view-list" hidden>
     <div class="row between">
       <h1>Posts</h1>
-      <button id="new-post" class="primary">+ New post</button>
+      <span><button id="reorder" class="link" hidden>Reorder this section</button> <button id="new-post" class="primary">+ New post</button></span>
     </div>
     <div class="tabs" id="section-tabs"></div>
+    <div id="reorder-bar" class="reorder-bar" hidden>
+      <span>Drag the posts, or use the arrows, then save. The order is the order on the website.</span>
+      <span><button id="save-order" class="primary">Save order</button> <button id="cancel-order" class="link">Cancel</button></span>
+    </div>
+    <p id="list-log" class="msg"></p>
     <div id="posts" class="posts"></div>
   </section>
 
@@ -48,25 +58,17 @@
       <h1 id="edit-heading">New post</h1>
       <button id="cancel" class="link">&larr; Back to posts</button>
     </div>
+    <p id="import-note" class="notice" hidden>This post was imported from the original site. When you save, its page is rebuilt in the standard layout (title, credits, videos, text and photos are kept). Text formatting: *italic*, **bold**, [link text](https://address).</p>
 
     <div class="grid2">
       <label>Section
         <select id="f-section"></select>
+        <small class="muted">Choose "Draft posts" to keep a post hidden from the website. Changing the section moves the post.</small>
       </label>
       <label>Address (slug)
         <input id="f-slug" autocomplete="off">
         <small class="muted" id="slug-hint">Letters, numbers and dashes. Made from the Bulgarian title.</small>
       </label>
-    </div>
-
-    <div class="grid2" id="position-row">
-      <label>Place in gallery
-        <select id="f-position">
-          <option value="start">At the beginning (newest first)</option>
-          <option value="end">At the end</option>
-        </select>
-      </label>
-      <span></span>
     </div>
 
     <div class="langcols">
@@ -98,6 +100,7 @@
       <input id="files" type="file" accept="image/*" multiple hidden>
     </div>
     <p class="muted">Pick the cover with the circle. It is the preview shown in the gallery. Images are resized and optimised in your browser before upload.</p>
+    <div id="cover-current" class="cover-current" hidden></div>
     <div id="images" class="images"></div>
 
     <div class="row">
@@ -105,6 +108,37 @@
       <button id="delete" class="danger" hidden>Delete this post</button>
     </div>
     <pre id="log" class="log" hidden></pre>
+  </section>
+
+  <!-- sections -->
+  <section id="view-sections" hidden>
+    <h1>Sections</h1>
+    <p class="muted">The sections shown in the website menu. New sections are added at the end of the menu. "Draft posts" is always there and never appears on the website.</p>
+    <div id="section-list" class="section-list"></div>
+    <h2>Add a section</h2>
+    <div class="grid3">
+      <label>Name in Bulgarian <input id="s-bg" autocomplete="off"></label>
+      <label>Name in English <input id="s-en" autocomplete="off"></label>
+      <label>Address <input id="s-id" autocomplete="off"><small class="muted">letters and dashes, made from the English name</small></label>
+    </div>
+    <div class="row"><button id="add-section" class="primary">Add section</button></div>
+    <pre id="sec-log" class="log" hidden></pre>
+  </section>
+
+  <!-- landing -->
+  <section id="view-landing" hidden>
+    <h1>Landing page</h1>
+    <p class="muted">The photo and title shown full screen on the home page.</p>
+    <div id="landing-now" class="landing-now"></div>
+    <label>Post to feature
+      <select id="l-post"></select>
+    </label>
+    <p class="muted" id="l-hint"></p>
+    <div id="l-images" class="images"></div>
+    <div class="row"><span class="muted">or</span> <button id="l-upload" class="link">upload a different photo</button><input id="l-file" type="file" accept="image/*" hidden></div>
+    <div id="l-preview" class="l-preview"></div>
+    <div class="row"><button id="l-save" class="primary" disabled>Save landing page</button></div>
+    <pre id="l-log" class="log" hidden></pre>
   </section>
 </main>
 
