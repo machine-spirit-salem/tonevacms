@@ -52,3 +52,9 @@ Every publish is one commit in the website repository: the post pages
 page, the images in `assets/posts/` and a small data file in `cms-data/` that makes
 editing possible. `templates/` holds the page layout the posts are built from, copied
 from an existing post.
+
+## Versions & reverting
+
+- **Website (tonevastatic):** open the **Versions** tab. Type a name (e.g. `1.01.c`) and a short note, then *Save this version*. This writes `version.json` and `CHANGELOG.md` and creates a git tag `v<name>`. *Go back to this version* restores the whole site to that tag as a new commit, so nothing is lost and you can go forward again.
+- **Admin (tonevacms):** versions are git tags on this repo (`v1.01.b` is the start). To go back, ask Claude, or on GitHub open Releases/Tags, pick the tag and restore its files.
+- Naming: `1.01.b`, then `1.01.c`, … Current admin version is shown in the header.

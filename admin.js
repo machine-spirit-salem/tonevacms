@@ -2,6 +2,7 @@
 (() => {
 'use strict';
 
+const ADMIN_VERSION = '1.01.b';
 const DRAFTS = '_drafts';
 const DEFAULT_SECTIONS = [
   { id: 'exhibition', bg: 'Изложби',  en: 'Exhibitions' },
@@ -99,7 +100,7 @@ const norm = (p) => (p || '').replace(/^(\.\.\/)+/, '').replace(/^\.\//, '');
 function logTo(id, msg) { const l = $(id); l.hidden = false; l.textContent += msg + '\n'; l.scrollTop = l.scrollHeight; }
 const log = (m) => logTo('log', m);
 function show(view) {
-  for (const v of ['login', 'list', 'edit', 'sections', 'landing']) $('view-' + v).hidden = v !== view;
+  for (const v of ['login', 'list', 'edit', 'sections', 'landing', 'versions']) $('view-' + v).hidden = v !== view;
   $('topnav').hidden = view === 'login';
   document.querySelectorAll('#topnav button').forEach((b) => b.classList.toggle('active', b.dataset.view === (view === 'edit' ? 'list' : view)));
 }
@@ -667,6 +668,67 @@ async function saveLanding() {
   $('l-save').disabled = false;
 }
 
+/* ---------------- versions ---------------- */
+const nextVersion = (v) => {
+  const m = /^(\d+)\.(\d+)\.([a-z])$/.exec(v || ''); if (!m) return '';
+  return m[3] === 'z' ? `${m[1]}.${String(+m[2] + 1).padStart(2, '0')}.a` : `${m[1]}.${m[2]}.${String.fromCharCode(m[3].charCodeAt(0) + 1)}`;
+};
+async function siteVersion() { const t = await tryText('version.json'); try { return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+async function showVersions() {
+  show('versions'); $('v-log').hidden = true; $('v-log').textContent = '';
+  const cur = await siteVersion(); $('v-current').textContent = cur ? cur.version : 'unknown'; $('v-name').value = nextVersion(cur && cur.version);
+  const box = $('v-list'); box.innerHTML = '<p class="muted">Loading…</p>';
+  try {
+    const refs = await (await gh(repoPath('/git/matching-refs/tags/v'))).json();
+    const rows = await pool(refs, 6, async (r) => {
+      const name = r.ref.replace('refs/tags/', ''); let note = '', date = '';
+      if (r.object.type === 'tag') { try { const t = await (await gh(repoPath(`/git/tags/${r.object.sha}`))).json(); note = t.message || ''; date = (t.tagger && t.tagger.date) || ''; } catch (e) {} }
+      return { name, note: note.trim(), date, ref: r };
+    });
+    rows.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.name.localeCompare(a.name, undefined, { numeric: true }));
+    box.innerHTML = rows.length ? '' : '<p class="muted">No saved versions yet.</p>';
+    for (const r of rows) {
+      const d = document.createElement('div'); d.className = 's';
+      d.innerHTML = `<span><b>${esc(r.name.replace(/^v/, ''))}</b> <span class="muted">${esc(r.date ? r.date.slice(0, 10) : '')}</span><br>${esc(r.note)}</span><button class="link restore">Go back to this version</button>`;
+      d.querySelector('.restore').onclick = () => restoreVersion(r);
+      box.appendChild(d);
+    }
+  } catch (e) { box.innerHTML = `<p class="msg">${esc(e.message)}</p>`; }
+}
+async function saveVersion() {
+  const name = $('v-name').value.trim().replace(/^v/, ''), note = $('v-note').value.trim();
+  if (!/^[\w.-]+$/.test(name)) return alert('Please enter a version name such as 1.01.c');
+  $('v-save').disabled = true; $('v-log').textContent = ''; const L = (m) => logTo('v-log', m);
+  try {
+    const entries = [{ path: 'version.json', text: JSON.stringify({ version: name, date: new Date().toISOString().slice(0, 10), note }, null, 2) + '\n' }];
+    const cl = (await tryText('CHANGELOG.md')) || '# Changelog\n';
+    const head = cl.startsWith('# Changelog') ? '# Changelog\n' : '';
+    const rest = cl.startsWith('# Changelog') ? cl.slice('# Changelog'.length).replace(/^\n+/, '') : cl;
+    entries.push({ path: 'CHANGELOG.md', text: `${head}\n## ${name} (${new Date().toISOString().slice(0, 10)})\n${note || 'Saved version'}\n\n${rest}` });
+    L('Saving…');
+    const sha = await commit(entries, `Version ${name}`);
+    const tag = await (await gh(repoPath('/git/tags'), { method: 'POST', body: { tag: 'v' + name, message: note || `Version ${name}`, object: sha, type: 'commit' } })).json();
+    await gh(repoPath('/git/refs'), { method: 'POST', body: { ref: 'refs/tags/v' + name, sha: tag.sha } });
+    L('Done. Version ' + name + ' saved.'); $('v-note').value = ''; await showVersions(); $('v-log').hidden = false; $('v-log').textContent = 'Done. Version ' + name + ' saved.';
+  } catch (e) { L('Error: ' + (e.status === 422 ? 'a version with this name already exists. ' : '') + e.message); }
+  $('v-save').disabled = false;
+}
+async function restoreVersion(r) {
+  if (!confirm(`Go back to version ${r.name.replace(/^v/, '')}? The website returns to exactly how it was then. Posts, photos and settings made after that version will no longer be on the site. They stay in the history, so you can return to a newer saved version later.`)) return;
+  $('v-log').textContent = ''; const L = (m) => logTo('v-log', m);
+  try {
+    L('Restoring…');
+    let csha = r.ref.object.sha;
+    if (r.ref.object.type === 'tag') csha = (await (await gh(repoPath(`/git/tags/${csha}`))).json()).object.sha;
+    const tree = (await (await gh(repoPath(`/git/commits/${csha}`))).json()).tree.sha;
+    const head = (await (await gh(repoPath(`/git/ref/heads/${cfg.branch}`))).json()).object.sha;
+    const c = await (await gh(repoPath('/git/commits'), { method: 'POST', body: { message: `Restore ${r.name}`, tree, parents: [head] } })).json();
+    await gh(repoPath(`/git/refs/heads/${cfg.branch}`), { method: 'PATCH', body: { sha: c.sha } });
+    L(`Done. The website is back at version ${r.name.replace(/^v/, '')}. It updates within a minute or two.`);
+    await refresh().catch(() => {}); const cur = await siteVersion(); $('v-current').textContent = cur ? cur.version : 'unknown';
+  } catch (e) { L('Error: ' + e.message); }
+}
+
 /* ---------------- login & wiring ---------------- */
 async function connect() {
   const repo = $('repo').value.trim(), branch = $('branch').value.trim() || 'main', token = $('token').value.trim() || cfg.token;
@@ -697,7 +759,7 @@ function init() {
   $('f-slug').oninput = () => { slugTouched = true; };
   document.querySelectorAll('#topnav button').forEach((b) => b.onclick = () => {
     reorder = null;
-    if (b.dataset.view === 'list') showList(); else if (b.dataset.view === 'sections') showSections(); else showLanding();
+    if (b.dataset.view === 'list') showList(); else if (b.dataset.view === 'sections') showSections(); else if (b.dataset.view === 'versions') showVersions(); else showLanding();
   });
   $('reorder').onclick = () => { reorder = allPosts.filter((p) => p.section === listSection).map((p) => p.slug); renderList(); };
   $('cancel-order').onclick = () => { reorder = null; renderList(); };
@@ -709,6 +771,8 @@ function init() {
   $('l-upload').onclick = () => $('l-file').click();
   $('l-file').onchange = (e) => { landingUpload(e.target.files[0]); e.target.value = ''; };
   $('l-save').onclick = saveLanding;
+  $('v-save').onclick = saveVersion;
+  $('adminver').textContent = 'v' + ADMIN_VERSION;
   if (cfg.token && cfg.repo) { $('repo').value = cfg.repo; $('branch').value = cfg.branch || 'main'; $('who').textContent = cfg.repo; $('logout').hidden = false; showList().catch(() => show('login')); }
   else show('login');
 }

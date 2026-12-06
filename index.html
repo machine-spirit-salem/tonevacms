@@ -9,11 +9,12 @@
 </head>
 <body>
 <header class="top">
-  <strong>Site admin</strong>
+  <strong>Site admin</strong> <span id="adminver" class="muted"></span>
   <nav id="topnav" hidden>
     <button data-view="list" class="active">Posts</button>
     <button data-view="sections">Sections</button>
     <button data-view="landing">Landing page</button>
+    <button data-view="versions">Versions</button>
   </nav>
   <span id="who" class="muted"></span>
   <button id="logout" class="link" hidden>Log out</button>
@@ -139,6 +140,22 @@
     <div id="l-preview" class="l-preview"></div>
     <div class="row"><button id="l-save" class="primary" disabled>Save landing page</button></div>
     <pre id="l-log" class="log" hidden></pre>
+  </section>
+
+  <!-- versions -->
+  <section id="view-versions" hidden>
+    <h1>Versions</h1>
+    <p class="muted">A version is a saved snapshot of the whole website (all pages, photos and settings). You can go back to any saved version. Going back adds a new entry to the history, so nothing is lost and you can return again.</p>
+    <p>Website version now: <b id="v-current">…</b></p>
+    <h2>Save the current state as a new version</h2>
+    <div class="grid2">
+      <label>Version name <input id="v-name" autocomplete="off" placeholder="1.01.c"></label>
+      <label>Note <small class="muted">what changed</small><input id="v-note" autocomplete="off"></label>
+    </div>
+    <div class="row"><button id="v-save" class="primary">Save version</button></div>
+    <h2>Saved versions</h2>
+    <div id="v-list" class="section-list"></div>
+    <pre id="v-log" class="log" hidden></pre>
   </section>
 </main>
 
